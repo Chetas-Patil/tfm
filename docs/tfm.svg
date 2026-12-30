@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="984" height="268" viewBox="0 0 984 268" role="img" aria-labelledby="title description">
+  <title id="title">tfm — terminal multiplexer</title>
+  <desc id="description">Create dev and prod shells, save and detach with Ctrl+B then d, reopen with tfm open and switch sessions with Ctrl+B then w.</desc>
+  <defs>
+    <linearGradient id="ink" x2=".9" y2=".15">
+      <stop stop-color="#071423"/><stop offset=".58" stop-color="#0b1024"/><stop offset="1" stop-color="#13112d"/>
+    </linearGradient>
+    <linearGradient id="ice" x2=".95" y2=".4">
+      <stop stop-color="#f5ffff"/><stop offset=".48" stop-color="#72fae4"/><stop offset="1" stop-color="#80b7ff"/>
+    </linearGradient>
+    <linearGradient id="signal">
+      <stop stop-color="#39ebd7"/><stop offset=".36" stop-color="#54aaff"/><stop offset=".75" stop-color="#a586ff"/><stop offset="1" stop-color="#f9c5ff"/>
+    </linearGradient>
+    <radialGradient id="aura">
+      <stop stop-color="#227eb4" stop-opacity=".27"/><stop offset="1" stop-color="#145d99" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="10" cy="10" r="1" fill="#94dcff" opacity=".15"/>
+    </pattern>
+    <clipPath id="panel"><rect width="984" height="268" rx="20"/></clipPath>
+    <clipPath id="type"><rect class="reveal" width="156" height="32" y="-24"/></clipPath>
+    <clipPath id="type2"><rect class="reveal short" width="144" height="32" y="-24"/></clipPath>
+    <path id="wave" d="M-30 218 C105 143 177 352 313 191 S433 111 507 128"/>
+    <g id="keys">
+      <rect class="prefix" width="90" height="32" rx="6" fill="#1b3240" stroke="#396073"/>
+      <rect class="action" x="102" width="35" height="32" rx="6" fill="#1b3240" stroke="#396073"/>
+      <text x="45" y="22" text-anchor="middle" fill="#a8fff1">Ctrl+B</text>
+    </g>
+    <g id="detach">
+      <use href="#keys"/>
+      <text x="114" y="22" fill="#a8fff1">d</text>
+      <text x="157" y="22" fill="#c8d7ee">Save and detach</text>
+    </g>
+    <style>
+      text { font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace }
+      .shell { font-size:20px; fill:#edf6ff }
+      .hint { font-size:17px; font-weight:600 }
+      .one { animation:one 16s linear infinite }
+      .two { animation:two 16s linear infinite }
+      .three { animation:three 16s linear infinite }
+      .four { animation:four 16s linear infinite }
+      @keyframes one { 0%,23%,100% {opacity:1} 24.5%,98.5% {opacity:0} }
+      @keyframes two { 0%,24.5%,49.5%,100% {opacity:0} 26%,48% {opacity:1} }
+      @keyframes three { 0%,49.5%,74.5%,100% {opacity:0} 51%,73% {opacity:1} }
+      @keyframes four { 0%,74.5%,98.5%,100% {opacity:0} 76%,97% {opacity:1} }
+      .reveal { animation:type 4s steps(13,end) infinite }
+      .short { animation-timing-function:steps(12,end) }
+      @keyframes type { 0%,12% {transform:scaleX(0)} 46%,100% {transform:scaleX(1)} }
+      .prefix { animation:press 4s ease-in-out infinite }
+      .action { animation:press 4s .48s ease-in-out infinite }
+      @keyframes press {
+        0%,51%,64%,100% {fill:#1b3240;stroke:#396073}
+        55%,60% {fill:#256163;stroke:#70ffe7}
+      }
+      .cursor { animation:blink 1s steps(2,end) infinite }
+      @keyframes blink { 0%,100% {opacity:1} 50% {opacity:.15} }
+      .beam { animation:flow 6s linear infinite; stroke-dasharray:40 520 }
+      @keyframes flow { to {stroke-dashoffset:-560} }
+      .progress {animation:progress 16s linear infinite}
+      @keyframes progress { from {transform:scaleX(0)} to {transform:scaleX(1)} }
+      .selector {animation:select 16s ease-in-out infinite}
+      @keyframes select { 0%,81% {transform:translateY(36px)} 84%,100% {transform:translateY(0)} }
+      @media (prefers-reduced-motion:reduce) { * { animation:none !important } }
+    </style>
+  </defs>
+
+  <g clip-path="url(#panel)">
+    <rect width="984" height="268" fill="url(#ink)"/>
+    <rect width="984" height="268" fill="url(#grid)"/>
+    <ellipse cx="153" cy="125" rx="310" ry="218" fill="url(#aura)"/>
+    <g fill="none" stroke="url(#signal)">
+      <g opacity=".36">
+        <use href="#wave"/><use href="#wave" y="6"/><use href="#wave" y="12"/>
+        <use href="#wave" y="18"/><use href="#wave" y="24"/><use href="#wave" y="30"/>
+        <use href="#wave" y="36"/><use href="#wave" y="42"/><use href="#wave" y="48"/>
+      </g>
+      <use href="#wave" class="beam" stroke-width="2"/>
+      <use href="#wave" class="beam" y="18" stroke-width="2" style="animation-delay:-3s"/>
+      <use href="#wave" class="beam" y="36" stroke-width="2" style="animation-delay:-1s"/>
+    </g>
+
+    <!-- Custom lettering keeps the wordmark independent of installed fonts. -->
+    <g transform="translate(73 58) skewX(-12)">
+      <path fill="url(#ice)" d="M15 6H39V27H62V47H39V69Q39 75 46 75H61V96H38Q15 96 15 74V47H2V27H15Z
+        M77 96V47H67V27H77V25Q77 0 103 0H129V20H108Q101 20 101 26V27H126V47H101V96Z
+        M137 96V27H160V35Q168 25 183 25Q198 25 204 36Q214 25 230 25Q256 25 256 53V96H232V56Q232 46 222 46Q211 46 211 58V96H187V56Q187 46 177 46Q161 46 161 61V96Z"/>
+    </g>
+    <text x="183" y="187" text-anchor="middle" font-size="13" font-weight="600" letter-spacing="3.6" fill="#bbe1f1">TERMINAL MULTIPLEXER</text>
+
+    <g transform="translate(375 25)">
+      <rect width="578" height="218" rx="14" fill="#080e1a" stroke="#40506b"/>
+      <path d="M1 44 H577" stroke="#28354b"/>
+      <circle cx="24" cy="22" r="5" fill="#ff889b"/>
+      <circle cx="42" cy="22" r="5" fill="#ffd689"/>
+      <circle cx="60" cy="22" r="5" fill="#6df2c0"/>
+      <text x="289" y="27" fill="#afbed7" text-anchor="middle" font-size="15">Terminal</text>
+      <g transform="translate(15 217)">
+        <rect class="progress" width="548" height="2" fill="url(#signal)"/>
+      </g>
+      <g transform="translate(25 0)" class="shell">
+        <g class="one">
+          <text y="83" xml:space="preserve"><tspan fill="#65edd7">❯ </tspan>tfm new -s <tspan fill="#65edd7">dev</tspan></text>
+          <text y="121" fill="#65edd7">dev ❯</text>
+          <g transform="translate(73 121)"><text clip-path="url(#type)">cd ~/src/api</text></g>
+          <use href="#detach" y="157" class="hint"/>
+        </g>
+        <g class="two" opacity="0">
+          <text y="83" xml:space="preserve"><tspan fill="#b69aff">❯ </tspan>tfm new -s <tspan fill="#c6afff">prod</tspan></text>
+          <text y="121" fill="#c6afff">prod ❯</text>
+          <g transform="translate(85 121)"><text clip-path="url(#type2)">cd ~/deploy</text></g>
+          <use href="#detach" y="157" class="hint"/>
+        </g>
+        <g class="three" opacity="0">
+          <text y="83" xml:space="preserve"><tspan fill="#65edd7">❯ </tspan>tfm open</text>
+          <text y="121" fill="#c6afff">prod <tspan fill="#aabdd7">~/deploy</tspan> ❯</text>
+          <rect x="194" y="105" width="10" height="20" fill="#65edd7" class="cursor"/>
+          <g transform="translate(0 157)" class="hint">
+            <use href="#keys"/>
+            <text x="114" y="22" fill="#a8fff1">w</text>
+            <text x="157" y="22" fill="#c8d7ee">Switch sessions</text>
+          </g>
+        </g>
+        <g class="four" opacity="0">
+          <rect x="-6" y="61" width="540" height="34" rx="5" class="selector" fill="#15404b" stroke="#3e928e"/>
+          <g font-size="18">
+            <text x="7" y="84" fill="#65edd7">1  dev</text>
+            <text x="7" y="120" fill="#c6afff">2  prod</text>
+            <text x="137" y="84">~/src/api</text><text x="137" y="120">~/deploy</text>
+            <g fill="#97e9ce"><text x="455" y="84">saved</text><text x="455" y="120">saved</text></g>
+          </g>
+          <g class="hint" transform="translate(0 157)">
+            <rect width="82" height="32" rx="6" fill="#1b3240" stroke="#396073"/>
+            <text x="41" y="22" text-anchor="middle" fill="#a8fff1">Enter</text>
+            <text x="103" y="22" fill="#c8d7ee">Return to dev</text>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>
