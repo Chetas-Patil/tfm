@@ -26,7 +26,9 @@ Usage: tfm [-f FILE] [command]
   daemon                    Run the workspace server in the foreground
 
 Inside a shell press Ctrl+B, release, then:
-  s  save all    w  sessions    c  create    n/p  next/previous    d  detach`
+  s  save all    w  sessions    c  create    n/p  next/previous    d  save + detach
+
+Bash and zsh: use Up or history at the prompt for this session's commands.`
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {

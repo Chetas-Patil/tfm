@@ -122,7 +122,7 @@ func (t *terminal) status(message string, resize bool) {
 	fmt.Fprintf(&out, "\x1b[%d;1H%s\x1b[2K", t.height, panel)
 	title := fit(" tfm / "+t.current+" ", min(30, t.width/2))
 	if message == "" {
-		message = " Ctrl+B  s save   w sessions   c new   n/p switch   d detach"
+		message = " Ctrl+B  s save  w sessions  c new  n/p switch  d detach   ↑ history"
 		if t.width < 70 {
 			message = " Ctrl+B  s save  w list  d detach"
 		}
@@ -189,6 +189,9 @@ func (t *terminal) attach(req request) (request, error) {
 					timer = time.After(3 * time.Second)
 					continue
 				case 'd', 'D':
+					if _, err := t.ws.call(request{Action: "save", Name: t.current}); err != nil {
+						return request{}, fmt.Errorf("detached, but could not save workspace: %w", err)
+					}
 					return request{}, nil
 				case 'w', 'W':
 					return request{Action: "picker"}, nil

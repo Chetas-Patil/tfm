@@ -131,6 +131,11 @@ func (srv *server) apply(req request) (response, *session, error) {
 		if err := srv.create(savedSession{Name: req.Name, Dir: req.Dir}, size); err != nil {
 			return resp, nil, err
 		}
+		if err := srv.remember(req); err != nil {
+			_ = srv.sessions[req.Name].stop()
+			delete(srv.sessions, req.Name)
+			return resp, nil, fmt.Errorf("save new session: %w", err)
+		}
 		if req.Detached {
 			resp.Message = "Started " + req.Name
 			return resp, nil, nil
@@ -208,6 +213,31 @@ func (srv *server) restore(size *pty.Winsize) error {
 				srv.problems[item.Name] = err.Error()
 			}
 		}
+	}
+	return nil
+}
+
+// Record the new shell even if the machine restarts before the first detach.
+// Leave other sessions' last explicitly saved directories intact.
+func (srv *server) remember(req request) error {
+	item := savedSession{Name: req.Name, Dir: req.Dir, Active: !req.Detached}
+	items := make([]savedSession, 0, len(srv.saved)+1)
+	for name, entry := range srv.saved {
+		if name == req.Name {
+			continue
+		}
+		if item.Active {
+			entry.Active = false
+		}
+		items = append(items, entry)
+	}
+	items = append(items, item)
+	slices.SortFunc(items, func(a, b savedSession) int { return strings.Compare(a.Name, b.Name) })
+	if err := writeWorkspace(srv.ws.file, items, false); err != nil {
+		return err
+	}
+	for _, entry := range items {
+		srv.saved[entry.Name] = entry
 	}
 	return nil
 }

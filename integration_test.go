@@ -28,8 +28,8 @@ func TestMain(m *testing.M) {
 }
 
 type fixture struct {
-	t            *testing.T
-	root, binary string
+	t                   *testing.T
+	root, binary, shell string
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -49,14 +49,14 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	t.Setenv("TFM_HOME", root)
-	return &fixture{t, root, binary}
+	return &fixture{t, root, binary, "/bin/sh"}
 }
 
 func (f *fixture) cmd(args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(f.t.Context(), f.binary, args...)
 	cmd.Dir = f.root
 	cmd.Env = []string{"TFM_TEST_CLI=1", "TFM_HOME=" + f.root, "HOME=" + f.root,
-		"PATH=/usr/bin:/bin", "TERM=xterm-256color", "PS1=TEST> ", "SHELL=/bin/sh",
+		"PATH=/usr/bin:/bin", "TERM=xterm-256color", "PS1=TEST> ", "SHELL=" + f.shell,
 		"GORACE=atexit_sleep_ms=0 halt_on_error=1"}
 	return cmd
 }
@@ -222,6 +222,8 @@ func TestSaveSwitchAndReopen(t *testing.T) {
 	stop()
 	f.daemon("")
 	c = f.console("open")
+	c.expect("tfm / dev")
+	c.send("\x02n")
 	c.expect("tfm / prod")
 	c.send("echo \"$TFM_SESSION:$PWD\"\r")
 	c.expect("prod:" + f.root)

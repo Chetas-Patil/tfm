@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -33,6 +34,9 @@ func startShell(ws workspace, item savedSession, size *pty.Winsize) (*session, e
 	cmd := exec.Command(shell)
 	cmd.Dir = item.Dir
 	cmd.Env = append(cmd.Environ(), "TFM_SESSION="+item.Name, "TFM_HOME="+ws.home, "TFM_WORKSPACE="+ws.file)
+	if err := configureHistory(cmd, ws, item.Name); err != nil {
+		return nil, fmt.Errorf("prepare command history: %w", err)
+	}
 	tty, err := pty.StartWithSize(cmd, size)
 	if err != nil {
 		return nil, err

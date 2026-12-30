@@ -6,11 +6,11 @@
 [![Security](https://github.com/Chetas-Patil/tfm/actions/workflows/security.yml/badge.svg)](https://github.com/Chetas-Patil/tfm/actions/workflows/security.yml)
 [![Go 1.25+](https://img.shields.io/badge/Go-1.25%2B-007d9c)](https://go.dev/dl/)
 
-tfm is a terminal multiplexer for macOS and Linux. Give your shells names like `dev` and `prod`, switch between them, and leave jobs running when you close your terminal. Save a workspace to reopen all of its shells in their last saved directories after a restart.
+tfm is a terminal multiplexer for macOS and Linux. Give your shells names like `dev` and `prod`, switch between them, and leave jobs running when you close your terminal. Reopen all of your shells in their saved directories after a restart. Bash and zsh also remember each session’s own commands.
 
 ![Session picker with dev selected and prod running in the background](docs/session-picker.svg)
 
-[Install](#install) · [First workspace](#first-workspace) · [Shortcuts](#shortcuts) · [Workspace files](#workspace-files) · [Commands](#commands) · [Troubleshooting](#troubleshooting)
+[Install](#install) · [First workspace](#first-workspace) · [Command history](#command-history) · [Shortcuts](#shortcuts) · [Workspace files](#workspace-files) · [Commands](#commands) · [Troubleshooting](#troubleshooting)
 
 ## Install
 
@@ -32,7 +32,7 @@ The installer uses Make and writes to `~/.local/bin`. Add the `export` line to y
 2. Press <kbd>Ctrl</kbd>+<kbd>B</kbd>, release both keys, then press <kbd>c</kbd>. Type `prod` and press Enter. The new shell starts in the current folder. Change to your deployment folder.
 3. Press **Ctrl+B then s**. The status line confirms the save. Both directories and the currently selected session are recorded.
 4. Press **Ctrl+B then w** and select `dev`. Your original shell is still there.
-5. Press **Ctrl+B then d** to detach. Run `tfm open` from an ordinary terminal to return to the saved selection, or `tfm` to choose a session.
+5. Press **Ctrl+B then d** to save the latest folders and detach. Run `tfm open` from an ordinary terminal to return to the saved selection, or `tfm` to choose a session.
 
 Prefer two terminal windows? Run `tfm new -s dev` in one and `tfm new -s prod` in the other. Either client can save the whole workspace. To create both in the background from one prompt, use the following commands.
 
@@ -49,11 +49,29 @@ tfm attach -t dev
 | What you do | What you get back |
 | --- | --- |
 | Switch, detach, or close your terminal window | The same live shell, jobs, environment and up to 512 KiB of recent terminal output per session while the daemon stays running. |
-| Save, restart your computer, then run `tfm open` | A fresh shell per saved session, each in its saved directory. The session selected at save time opens first. |
+| Save, restart your computer, then run `tfm open` | A fresh shell per saved session, each in its saved directory. The last saved selection opens first. Use ↑ or `history` in Bash and zsh to recall commands. |
 | Type `exit` or run `tfm kill -t dev` | That live shell ends. A previously saved entry remains available until you save again. |
 | Save after ending a shell | The new snapshot omits the ended shell. A saved folder that failed to mount during restore is retained. |
 
-**Save changes in your editor separately.** The workspace file contains names, directories and the active selection. It never records passwords, environment variables, command history, terminal output, editor buffers or process memory. Shell startup files run normally on a fresh start. tfm never replays old commands.
+**Save changes in your editor separately.** A workspace file contains names, directories and the active selection. A fresh start runs normal shell startup files. Jobs, environment changes, terminal output and unsaved editor buffers do not survive a reboot. tfm never reruns your commands automatically.
+
+## Command history
+
+Try this in Bash or zsh. Each shell uses its own history, even if your usual shell configuration shares a history file.
+
+1. Run `tfm new -s A`, then `mkdir project-a && cd project-a`. Wait for the next prompt and press **Ctrl+B then d**.
+2. Run `tfm new -s B`, then `mkdir project-b && cd project-b`. Detach the same way.
+3. After a restart, run `tfm attach -t A`. Use ↑ to recall A’s last command without executing it. Press Ctrl+C to clear the line, then type `history` to browse A’s commands.
+4. Switch with **Ctrl+B then w**, or detach and run `tfm attach -t B`. B starts in `project-b` with its own history.
+
+tfm records a session’s name and starting folder when you create it. **Ctrl+B then s** updates the folders and selection without leaving. **Ctrl+B then d** also saves before detaching. Simply closing a window can leave a live job running, but use one of those shortcuts to capture your latest `cd` before rebooting.
+
+### Where commands go
+
+- Bash saves history at each prompt. zsh saves commands incrementally. tfm loads the user’s normal interactive shell configuration through startup files in `~/.tfm/shell-init/`. It leaves your dotfiles unchanged. Other shells keep their own history behavior.
+- History lives in owner-only files under `~/.tfm/history/`, keyed by workspace path, session name and shell. Run `echo "$TFM_HISTORY_FILE"` inside a Bash or zsh session to locate its file. Changing the workspace path or shell starts a different history. Exporting a workspace does not copy your commands.
+- Reusing a name in the same workspace reuses that history, even after `tfm kill`. To discard a history, note its file path, exit that shell and remove only that file.
+- **Command lines can contain secrets.** Avoid putting credentials in commands. A leading space excludes a line from the built-in Bash and zsh history configured by tfm. Shell plugins may maintain separate logs. tfm uses the shell’s history facility and never saves a raw keystroke log.
 
 ## Shortcuts
 
@@ -65,7 +83,7 @@ Inside a shell, press **Ctrl+B**, release, then press the indicated key.
 | **w** | Open the session picker |
 | **c** | Name a new shell in the current shell's directory |
 | **n** / **p** | Move to the next / previous session in alphabetical order |
-| **d** | Detach and leave the shell running |
+| **d** | Save all sessions, detach and leave the shell running |
 | **Ctrl+B** | Send a literal Ctrl+B to the active program |
 
 In the picker, use ↑/↓ or `j`/`k` and Enter. Press `1`–`9` for direct access. Press `/` to search by name, directory or row number. Use `c` to create, `s` to save, and Esc to cancel or return. A **saved** badge means the session's current directory matches the recorded one. Save again after a `cd` to update it.
@@ -81,7 +99,7 @@ tfm -f api.tfm save
 tfm api.tfm
 ```
 
-`tfm api.tfm` is short for `tfm open api.tfm`. Both start every missing shell and reuse any live shells for that file. You see one shell at a time in your terminal. Press **Ctrl+B then w** for the others. Opening a new path gives you an empty picker. The first save creates the file.
+`tfm api.tfm` is short for `tfm open api.tfm`. Both start every missing shell and reuse any live shells for that file. You see one shell at a time in your terminal. Press **Ctrl+B then w** for the others. Opening a new path gives you an empty picker. Creating the first session or saving creates the file.
 
 - **Keep projects separate.** Each absolute file path selects its own daemon. Two files can both contain a session named `dev`. Use `tfm -f api.tfm ls` from outside the workspace. Inside a shell, `tfm ls` and `tfm save` target its current file automatically.
 - **Make a copy.** Run `tfm save friday.tfm` for a new independent snapshot. This leaves you in your original workspace and refuses to overwrite an existing export. Open the copy with `tfm friday.tfm` to work there.
@@ -158,7 +176,7 @@ make test             # go test -race ./...
 golangci-lint run     # v2, see .golangci.yml
 ```
 
-CI builds and runs the race-enabled suite on macOS and Linux. The integration tests launch real shell processes, drive keyboard shortcuts through pseudo-terminals and restart isolated daemons. They exercise session isolation, directory recovery, file export, simultaneous clients, resize, shell exit and missing folders. The tests use temporary homes and never attach to your personal workspace.
+CI builds and runs the race-enabled suite on macOS and Linux. The integration tests launch real shell processes, drive keyboard shortcuts through pseudo-terminals and restart isolated daemons. They exercise session isolation, command recall after restart, directory recovery, file export, simultaneous clients, resize, shell exit and missing folders. The tests use temporary homes and never attach to your personal workspace.
 
 | Source | Responsibility |
 | --- | --- |
@@ -166,3 +184,4 @@ CI builds and runs the race-enabled suite on macOS and Linux. The integration te
 | `terminal.go`, `picker.go` | Raw keyboard input, status line, search and navigation |
 | `server.go`, `session.go` | Session lifecycle, PTY streaming, scrollback and client queues |
 | `workspace.go`, `cwd.go` | Workspace validation, atomic writes and directory lookup |
+| `history.go` | Per-session Bash and zsh history and startup files |
