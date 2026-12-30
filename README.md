@@ -1,177 +1,168 @@
-# tfm — Terminal Multiplexer in Go
+# tfm
 
-> A minimal `tmux`-style terminal multiplexer with a Unix-domain-socket daemon, persistent PTY sessions, multi-client attach, and on-disk session recovery. ~700 lines of pure Go.
+**Keep a shell for each task. Save the whole workspace with one shortcut.**
 
-[![CI](https://github.com/Chetas1/tfm/actions/workflows/ci.yml/badge.svg)](https://github.com/Chetas1/tfm/actions/workflows/ci.yml)
-[![Security](https://github.com/Chetas1/tfm/actions/workflows/security.yml/badge.svg)](https://github.com/Chetas1/tfm/actions/workflows/security.yml)
-[![Go Version](https://img.shields.io/badge/Go-1.25+-00ADD8?logo=go&logoColor=white)](https://go.dev/dl/)
-[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey)](#platform-support)
+[![CI](https://github.com/Chetas-Patil/tfm/actions/workflows/ci.yml/badge.svg)](https://github.com/Chetas-Patil/tfm/actions/workflows/ci.yml)
+[![Security](https://github.com/Chetas-Patil/tfm/actions/workflows/security.yml/badge.svg)](https://github.com/Chetas-Patil/tfm/actions/workflows/security.yml)
+[![Go 1.25+](https://img.shields.io/badge/Go-1.25%2B-007d9c)](https://go.dev/dl/)
 
----
+tfm is a terminal multiplexer for macOS and Linux. Give your shells names like `dev` and `prod`, switch between them, and leave jobs running when you close your terminal. Save a workspace to reopen all of its shells in their last saved directories after a restart.
 
-## Why this exists
+![Session picker with dev selected and prod running in the background](docs/session-picker.svg)
 
-A pedagogical-but-real-world implementation of the building blocks behind a session-oriented terminal multiplexer:
+[Install](#install) · [First workspace](#first-workspace) · [Shortcuts](#shortcuts) · [Workspace files](#workspace-files) · [Commands](#commands) · [Troubleshooting](#troubleshooting)
 
-- **PTY allocation & I/O pumping** (`creack/pty`)
-- **Persistent background daemon** that survives client disconnects
-- **Unix-domain-socket IPC** with newline-delimited JSON requests/responses
-- **Bounded in-memory scrollback** (512 KiB ring) for late-attaching clients
-- **On-disk session manifest** (`~/.tfm/sessions.json`) for restart recovery
-- **Detach key sequence** (`Ctrl+B d`) wired via raw-mode keypress detection
+## Install
 
-## System Architecture
+You need [Go 1.25 or newer](https://go.dev/dl/) to build tfm. Use a UTF-8 terminal with ANSI colors. Directory tracking uses the system `/usr/sbin/lsof` on macOS and `/proc` on Linux.
+
+```sh
+git clone https://github.com/Chetas-Patil/tfm.git
+cd tfm
+./install.sh
+export PATH="$HOME/.local/bin:$PATH"
+tfm help
+```
+
+The installer uses Make and writes to `~/.local/bin`. Add the `export` line to your shell profile if that directory isn't already on your path. For a different location, run `PREFIX=/your/prefix ./install.sh`. To try it without installing, run `go build -o tfm .` and use `./tfm`.
+
+## First workspace
+
+1. Start your development shell with `tfm new -s dev`. Change to your project directory.
+2. Press <kbd>Ctrl</kbd>+<kbd>B</kbd>, release both keys, then press <kbd>c</kbd>. Type `prod` and press Enter. The new shell starts in the current folder. Change to your deployment folder.
+3. Press **Ctrl+B then s**. The status line confirms the save. Both directories and the currently selected session are recorded.
+4. Press **Ctrl+B then w** and select `dev`. Your original shell is still there.
+5. Press **Ctrl+B then d** to detach. Run `tfm open` from an ordinary terminal to return to the saved selection, or `tfm` to choose a session.
+
+Prefer two terminal windows? Run `tfm new -s dev` in one and `tfm new -s prod` in the other. Either client can save the whole workspace. To create both in the background from one prompt, use the following commands.
+
+```sh
+tfm new -d -s dev
+tfm new -d -s prod
+tfm save
+tfm ls
+tfm attach -t dev
+```
+
+### What survives?
+
+| What you do | What you get back |
+| --- | --- |
+| Switch, detach, or close your terminal window | The same live shell, jobs, environment and up to 512 KiB of recent terminal output per session while the daemon stays running. |
+| Save, restart your computer, then run `tfm open` | A fresh shell per saved session, each in its saved directory. The session selected at save time opens first. |
+| Type `exit` or run `tfm kill -t dev` | That live shell ends. A previously saved entry remains available until you save again. |
+| Save after ending a shell | The new snapshot omits the ended shell. A saved folder that failed to mount during restore is retained. |
+
+**Save changes in your editor separately.** The workspace file contains names, directories and the active selection. It never records passwords, environment variables, command history, terminal output, editor buffers or process memory. Shell startup files run normally on a fresh start. tfm never replays old commands.
+
+## Shortcuts
+
+Inside a shell, press **Ctrl+B**, release, then press the indicated key.
+
+| Key | Action |
+| --- | --- |
+| **s** | Save every live session to the current workspace |
+| **w** | Open the session picker |
+| **c** | Name a new shell in the current shell's directory |
+| **n** / **p** | Move to the next / previous session in alphabetical order |
+| **d** | Detach and leave the shell running |
+| **Ctrl+B** | Send a literal Ctrl+B to the active program |
+
+In the picker, use ↑/↓ or `j`/`k` and Enter. Press `1`–`9` for direct access. Press `/` to search by name, directory or row number. Use `c` to create, `s` to save, and Esc to cancel or return. A **saved** badge means the session's current directory matches the recorded one. Save again after a `cd` to update it.
+
+## Workspace files
+
+The default workspace lives at `~/.tfm/sessions.json`. You can also keep a separate file for each project. Start in any existing folder.
+
+```sh
+tfm -f api.tfm new -d -s dev
+tfm -f api.tfm new -d -s prod
+tfm -f api.tfm save
+tfm api.tfm
+```
+
+`tfm api.tfm` is short for `tfm open api.tfm`. Both start every missing shell and reuse any live shells for that file. You see one shell at a time in your terminal. Press **Ctrl+B then w** for the others. Opening a new path gives you an empty picker. The first save creates the file.
+
+- **Keep projects separate.** Each absolute file path selects its own daemon. Two files can both contain a session named `dev`. Use `tfm -f api.tfm ls` from outside the workspace. Inside a shell, `tfm ls` and `tfm save` target its current file automatically.
+- **Make a copy.** Run `tfm save friday.tfm` for a new independent snapshot. This leaves you in your original workspace and refuses to overwrite an existing export. Open the copy with `tfm friday.tfm` to work there.
+- **Remove a saved shell.** From an ordinary prompt, run `tfm kill -t prod` and then `tfm save` before reopening. Add the same `-f FILE` to both commands when working with a named file.
+
+<details>
+<summary>File format and storage</summary>
+
+```json
+[
+  { "name": "dev", "dir": "/Users/alex/src/dev" },
+  { "name": "prod", "dir": "/Users/alex/deploy", "active": true }
+]
+```
+
+The format remains compatible with the original array of name/directory pairs. Use unique names, absolute paths and at most one active entry. Only open trusted files. Directory names may reveal private project information, and your shell's own startup hooks can react to the working directory.
+
+tfm writes a temporary file with mode `0600`, syncs it, and renames it over the workspace. Keep personal `.tfm` files out of source control. Files use absolute paths, so check directory names before moving a workspace between machines.
+
+</details>
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `tfm` | Restore the default or inherited workspace and show the picker |
+| `tfm new -s NAME [-c DIR] [-d]` | Start in the caller's directory or `DIR`. Use `-d` to start detached. Inside tfm, new shells start detached to avoid nested clients. |
+| `tfm attach -t NAME` | Join a running shell, or restart a saved one |
+| `tfm ls` | Show states, attached client counts, saved flags and directories |
+| `tfm save [FILE]` | Update the current snapshot or export a new file |
+| `tfm open [FILE]` | Reopen a workspace and select the saved shell |
+| `tfm kill -t NAME` | Terminate a live shell for every attached client |
+| `tfm daemon` | Run the local server in the foreground for troubleshooting |
+| `tfm help` | Show the compact command reference |
+
+`new`, `attach` and `kill` also accept a positional name. Put `-f FILE` **before** the command. For example, `tfm -f api.tfm attach dev` joins the `dev` shell for that file.
+
+## How it works
 
 ```mermaid
 flowchart LR
-    subgraph Client process
-      C1[tfm new / attach / ls / kill]
-      RAW[raw-mode stdin / stdout]
-    end
-
-    subgraph Daemon process
-      L[net.Listen unix ~/.tfm/tfm.sock]
-      H[handleConnection: JSON Request]
-      MGR[sessionsMu + sessions map]
-      P1[pumpPty: PTY -&gt; ring + clients]
-    end
-
-    subgraph PTY-backed shell
-      SH[exec.Command SHELL]
-      PTY[pty.Start ptmx]
-    end
-
-    DISK[("~/.tfm/sessions.json")]
-
-    C1 -- JSON over unix socket --> L --> H
-    H --> MGR
-    MGR -- create/attach --> SH
-    SH --- PTY
-    PTY --> P1
-    P1 -- broadcast --> RAW
-    RAW -- keypresses --> H
-    MGR -. save/load .-> DISK
+    A["Terminal A"] <-->|Unix socket| D["Workspace daemon"]
+    B["Terminal B"] <-->|Unix socket| D
+    D <--> P["PTY · dev"]
+    D <--> Q["PTY · prod"]
+    P <--> S["Shell + jobs"]
+    Q <--> T["Shell + jobs"]
+    D <-->|Save and restore| W[("Workspace file")]
 ```
 
-## Attach Lifecycle
+- The first client starts a background server for the workspace. A file lock prevents competing starts. Local sockets live under the private `~/.tfm` directory. Set `TFM_HOME` to an alternate private directory to isolate test sessions.
+- Each session gets its own pseudo-terminal and shell, using the daemon's `$SHELL` or `/bin/sh`. Shells inherit `TFM_SESSION` and `TFM_WORKSPACE` for prompts and scripts.
+- Clients send a JSON request, then exchange terminal bytes on the same socket. Each viewer has a bounded output queue. A stalled viewer disconnects without pausing the others.
+- Multiple clients attached to one shell share input and output. The latest attach or resize sets its dimensions. The client reserves one row for shortcuts.
+- tfm focuses on named shells and saved workspaces. It does not split the display into panes or emulate a full terminal. Reattaching replays recent output, so some full-screen programs may need a redraw.
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant U as User
-    participant C as tfm client
-    participant D as tfm daemon
-    participant S as Session (PTY)
+## Troubleshooting
 
-    U->>C: tfm attach -t work
-    C->>D: ensureDaemonConnected (auto-spawn if down)
-    C->>D: {action:"attach", name:"work", rows, cols}
-    D->>D: sessionsMu.Lock; lookup
-    alt session exists
-        D-->>C: {message:"Attached"}
-        D->>S: register conn in sess.Clients
-        S-->>C: replay sess.History (up to 512 KiB)
-        loop per keystroke
-            U->>C: keypress
-            C->>D: bytes (raw-mode stdin)
-            D->>S: sess.Pty.Write
-            S-->>D: stdout/stderr bytes
-            D-->>C: broadcast to all clients
-        end
-        U->>C: Ctrl+B, d
-        C-->>D: close conn
-        D->>D: drop conn from sess.Clients (PTY persists)
-    else session missing
-        D-->>C: {error:"Session not found"}
-    end
-```
-
-## Quick Start
-
-```bash
-# Install (uses go.mod's module path)
-go install ./...
-
-# Or build locally
-go build -o tfm . && sudo mv tfm /usr/local/bin/
-
-# New session
-tfm new -s work
-
-# Detach: Ctrl+B then d
-# Re-attach
-tfm attach -t work
-
-# List active + saved sessions
-tfm ls
-
-# Persist sessions to disk for next daemon start
-tfm save
-
-# Kill a session
-tfm kill -t work
-```
-
-## Concepts
-
-| Type            | Purpose                                                                                  |
-|-----------------|------------------------------------------------------------------------------------------|
-| `Request`       | JSON envelope for client → daemon RPC: `Action`, `Name`, `Rows`, `Cols`                  |
-| `Response`      | JSON envelope for daemon → client RPC: `Error`, `Message`, `Sessions`                    |
-| `Session`       | A PTY-backed shell with attached client conns, scrollback ring, and `sync.Mutex`         |
-| `SavedSession`  | Manifest entry persisted to `~/.tfm/sessions.json` (`Name`, `Dir`)                       |
-| `MaxHistory`    | 512 KiB ring buffer per session — keeps recent output for late attachers                 |
-
-## Operational Notes
-
-- **Daemon lifecycle.** The first client invocation auto-spawns the daemon (`tfm daemon`) if `~/.tfm/tfm.sock` isn't connectable. The daemon stays alive across client exits; `tfm kill` only terminates a single session, not the daemon.
-- **Concurrency.** A single `sessionsMu` protects the global `sessions` map; each `Session` has its own `mu` guarding `History` and `Clients`. Writes to client conns happen under the per-session mutex to keep multi-attach output coherent.
-- **Backpressure.** `pumpPty` does blocking writes to all attached client conns. A slow/dead client will stall the broadcast. **Future work**: per-client buffered channels with drop-on-overflow.
-- **Detach key sequence.** Implemented client-side: `Ctrl+B` then `d` triggers a clean conn close; `Ctrl+B Ctrl+B` sends a literal `^B` to the inner shell.
-- **Storage paths.** Defaults to `$HOME/.tfm/{tfm.sock,sessions.json}`. If `$HOME` is unresolvable, falls back to `/tmp` (intentionally permissive for dev).
-
-## Security Considerations
-
-| Concern                         | Status                                                                                       |
-|---------------------------------|----------------------------------------------------------------------------------------------|
-| **Local-only IPC**              | Unix socket at `~/.tfm/tfm.sock` (mode `0700` directory)                                     |
-| **PTY isolation**               | Each session runs as the daemon user; no privilege escalation                                |
-| **Saved-session permissions**   | `sessions.json` is currently `0644` — **TODO** tighten to `0600` since paths can be sensitive |
-| **No remote attach**            | Intentional — no TCP listener, no auth                                                       |
-| **No PTY input sanitization**   | Any client connected to the socket can drive the PTY — same trust boundary as `~`            |
-
-## Scalability & Roadmap
-
-| Lever                          | Today                                          | Roadmap                                              |
-|--------------------------------|------------------------------------------------|------------------------------------------------------|
-| Sessions per daemon            | Bounded only by FDs                            | Add session-count cap + LRU eviction                 |
-| Scrollback per session         | 512 KiB byte ring                              | Configurable; spill-to-disk for long sessions        |
-| Multi-attach broadcast         | Synchronous loop over `sess.Clients`           | Per-client buffered channel + drop-policy            |
-| Session restoration            | Names + dirs only                              | Capture exit-on-detach state (env, last cmd, etc.)   |
-| Window resize                  | `pty.Setsize` on attach                        | SIGWINCH propagation + active resize on all clients  |
-| Tests                          | None                                           | Daemon ↔ client round-trip integration tests         |
+| Symptom | What to check |
+| --- | --- |
+| A shell is marked `unavailable` | Reconnect the volume or restore the directory, then run `tfm open`. Use `tfm ls` to see the exact failing path. |
+| The new directory was not restored | Wait for the shell to finish `cd`, then save again. The directory belongs to the shell itself. A foreground program can have a different directory. |
+| A file appears empty | Check the full path and `tfm -f FILE ls`. An exported copy has an independent set of shells. |
+| An older daemon is running | Save your work with the previous version and end its sessions before stopping that daemon. The original `sessions.json` can be read by this version. |
+| A workspace cannot be read | Check the JSON array, absolute directories and unique names. Keep a backup before editing it. |
+| The socket path is too long | Set `TFM_HOME` to a shorter directory you own with permissions `0700`. Use the same value in all clients. |
 
 ## Development
 
-```bash
-# Format + vet
-go fmt ./... && go vet ./...
-
-# Lint (requires golangci-lint v2)
-golangci-lint run
-
-# Race-detector build (smoke)
-go build -race ./...
-
-# Vulnerability scan
-go install golang.org/x/vuln/cmd/govulncheck@latest
-govulncheck ./...
+```sh
+make build
+go vet ./...
+make test             # go test -race ./...
+golangci-lint run     # v2, see .golangci.yml
 ```
 
-## Platform Support
+CI builds and runs the race-enabled suite on macOS and Linux. The integration tests launch real shell processes, drive keyboard shortcuts through pseudo-terminals and restart isolated daemons. They exercise session isolation, directory recovery, file export, simultaneous clients, resize, shell exit and missing folders. The tests use temporary homes and never attach to your personal workspace.
 
-Tested on macOS (arm64) and Linux (amd64). Windows is unsupported — there is no PTY equivalent and the IPC layer assumes Unix-domain sockets.
-
-## License
-
-See [LICENSE](LICENSE).
+| Source | Responsibility |
+| --- | --- |
+| `main.go`, `client.go` | Command parsing, daemon startup and socket requests |
+| `terminal.go`, `picker.go` | Raw keyboard input, status line, search and navigation |
+| `server.go`, `session.go` | Session lifecycle, PTY streaming, scrollback and client queues |
+| `workspace.go`, `cwd.go` | Workspace validation, atomic writes and directory lookup |

@@ -1,15 +1,19 @@
 BINARY_NAME=tfm
-INSTALL_PATH=/usr/local/bin/$(BINARY_NAME)
+PREFIX ?= /usr/local
 
 all: build
 
 build:
-	go build -o $(BINARY_NAME) main.go
+	go build -o $(BINARY_NAME) .
+
+test:
+	go test -race ./...
 
 install: build
-	sudo mv $(BINARY_NAME) $(INSTALL_PATH)
+	install -d "$(DESTDIR)$(PREFIX)/bin"
+	install -m 0755 $(BINARY_NAME) "$(DESTDIR)$(PREFIX)/bin/$(BINARY_NAME)"
 
 clean:
 	rm -f $(BINARY_NAME)
 
-.PHONY: all build install clean
+.PHONY: all build test install clean
