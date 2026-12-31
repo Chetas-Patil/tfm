@@ -4,7 +4,19 @@
 
 ## Install
 
-On **macOS or Linux**, install [Go 1.25 or newer](https://go.dev/dl/), then paste these three lines into your terminal.
+With [Homebrew](https://brew.sh/) on **macOS or Linux**, run the following commands. No Go installation is needed.
+
+```sh
+brew install chetas-patil/tap/tfm
+tfm --version
+```
+
+To update, run `brew update && brew upgrade chetas-patil/tap/tfm`.
+
+<details>
+<summary>Install with Go instead</summary>
+
+Install [Go 1.25 or newer](https://go.dev/dl/), then paste these three lines into your terminal.
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
@@ -13,6 +25,8 @@ tfm help
 ```
 
 If you see the command list, you’re ready. To keep `tfm` available in new terminals, add the first line once to `~/.zshrc` (zsh) or `~/.bashrc` (Bash).
+
+</details>
 
 ## Try two sessions
 

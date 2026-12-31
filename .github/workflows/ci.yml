@@ -54,3 +54,13 @@ jobs:
 
       - run: go build ./...
       - run: go test -race ./...
+
+      - name: Check release packaging
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          python3 scripts/package.py v0.0.0
+          cd dist/v0.0.0
+          sha256sum -c checksums.txt
+          ruby -c tfm.rb
+          tar -xzf tfm_0.0.0_linux_amd64.tar.gz
+          test "$(./tfm --version)" = "tfm v0.0.0"
