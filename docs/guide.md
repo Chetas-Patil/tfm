@@ -2,6 +2,26 @@
 
 [Quick install](../README.md#install) · [Command history](#command-history) · [Shortcuts](#shortcuts) · [Workspaces](#workspace-files) · [Commands](#commands) · [Troubleshooting](#troubleshooting)
 
+## Install with Homebrew
+
+On macOS or Linux with [Homebrew](https://brew.sh/), install the prebuilt binary from [the tfm tap](https://github.com/Chetas-Patil/homebrew-tap).
+
+```sh
+brew install chetas-patil/tap/tfm
+tfm --version
+tfm new -s dev
+```
+
+The tap supplies binaries for Apple Silicon and Intel Macs, and for Linux on ARM64 and x86-64. You can also download archives and `checksums.txt` from [GitHub Releases](https://github.com/Chetas-Patil/tfm/releases/latest).
+
+| Task | Command |
+| --- | --- |
+| Update | `brew update && brew upgrade chetas-patil/tap/tfm` |
+| Check the installation | `brew test chetas-patil/tap/tfm` |
+| Uninstall | `brew uninstall chetas-patil/tap/tfm` |
+
+Uninstalling leaves your workspaces and history in place. If you previously installed with Go, use `type -a tfm` to check which copy runs first. To use the Homebrew copy directly, run `"$(brew --prefix)/bin/tfm" --version`.
+
 ## Build from source
 
 You need [Go 1.25 or newer](https://go.dev/dl/) to build tfm. Use a UTF-8 terminal with ANSI colors. Directory tracking uses the system `/usr/sbin/lsof` on macOS and `/proc` on Linux.
@@ -126,6 +146,7 @@ tfm writes a temporary file with mode `0600`, syncs it, and renames it over the 
 | `tfm kill -t NAME` | Terminate a live shell for every attached client |
 | `tfm daemon` | Run the local server in the foreground for troubleshooting |
 | `tfm help` | Show the compact command reference |
+| `tfm --version` | Print the installed version without starting a daemon |
 
 `new`, `attach` and `kill` also accept a positional name. Put `-f FILE` **before** the command. For example, `tfm -f api.tfm attach dev` joins the `dev` shell for that file.
 
@@ -177,3 +198,9 @@ CI builds and runs the race-enabled suite on macOS and Linux. The integration te
 | `server.go`, `session.go` | Session lifecycle, PTY streaming, scrollback and client queues |
 | `workspace.go`, `cwd.go` | Workspace validation, atomic writes and directory lookup |
 | `history.go` | Per-session Bash and zsh history and startup files |
+
+### Build release packages
+
+Run `python3 scripts/package.py v0.1.0` from a clean checkout, substituting the intended release tag. This builds four archives, `checksums.txt` and `tfm.rb` in `dist/<tag>/`. The script only creates local files.
+
+Verify the checksums and test the native binary. Publish the four archives and checksum file on the matching GitHub release, then copy the generated formula to `Formula/tfm.rb` in the tap. Verify the public installation with `brew test chetas-patil/tap/tfm`.

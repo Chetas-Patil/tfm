@@ -61,6 +61,19 @@ func (f *fixture) cmd(args ...string) *exec.Cmd {
 	return cmd
 }
 
+func TestVersionWithoutDaemon(t *testing.T) {
+	f := newFixture(t)
+	for _, arg := range []string{"--version", "version", "-v"} {
+		if got := f.run(arg); got != "tfm "+buildVersion()+"\n" {
+			t.Fatalf("tfm %s: unexpected output %q", arg, got)
+		}
+	}
+	files, err := os.ReadDir(f.root)
+	if err != nil || len(files) != 0 {
+		t.Fatalf("version must leave the workspace untouched: %v %v", files, err)
+	}
+}
+
 func (f *fixture) daemon(path string) func() {
 	f.t.Helper()
 	ws, err := resolveWorkspace(path)

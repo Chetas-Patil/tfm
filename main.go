@@ -6,11 +6,25 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"text/tabwriter"
 
 	"golang.org/x/term"
 )
+
+// Release builds set version with -ldflags. Go installs carry module metadata.
+var version string
+
+func buildVersion() string {
+	if version != "" {
+		return version
+	}
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
+		return info.Main.Version
+	}
+	return "dev"
+}
 
 const usage = `tfm  ·  persistent terminal workspaces
 
@@ -23,6 +37,7 @@ Usage: tfm [-f FILE] [command]
   open [FILE]               Restore all sessions and resume the active one
   FILE.tfm                  Shortcut for open FILE.tfm
   kill -t NAME              Stop a live shell
+  --version                 Print the installed version
   daemon                    Run the workspace server in the foreground
 
 Inside a shell press Ctrl+B, release, then:
@@ -53,6 +68,8 @@ func parse(args []string) (string, request, error) {
 	switch req.Action {
 	case "help", "-h", "--help":
 		req.Action = "help"
+	case "version", "--version", "-v":
+		req.Action = "version"
 	case "ls", "daemon":
 	case "open", "save":
 		if len(args) == 1 {
@@ -118,6 +135,10 @@ func run(args []string) error {
 	}
 	if req.Action == "help" {
 		fmt.Println(usage)
+		return nil
+	}
+	if req.Action == "version" {
+		fmt.Println("tfm", buildVersion())
 		return nil
 	}
 	ws, err := resolveWorkspace(path)
